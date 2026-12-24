@@ -38,6 +38,24 @@ class HFGeneration(Generation):
     def stream(self, texts, maxlength, stream, stop, **kwargs):
         yield from self.llm(texts, maxlength=maxlength, stream=stream, stop=stop, **kwargs)
 
+    def clean(self, prompt, result, stripthink):
+        """
+        Cleans generated content. Adds a query translation rule for sequence to sequence models.
+
+        Args:
+            prompt: original input prompt
+            result: result text
+            stripthink: removes thinking text if true
+
+        Returns:
+            clean content
+        """
+
+        text = super().clean(prompt, result, stripthink)
+
+        # T5 has no "<" token, query translation models write "$=" for "<=". This is regular text for other models (i.e. CSS selectors).
+        return text.replace("$=", "<=") if self.llm.pipeline.task == "text2text-generation" else text
+
 
 class HFLLM(HFPipeline):
     """

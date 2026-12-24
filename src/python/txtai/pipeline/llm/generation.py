@@ -165,8 +165,7 @@ class Generation:
         if stripthink:
             text = self.cleanthink(text)
 
-        # Apply text cleaning rules
-        return text.replace("$=", "<=").strip()
+        return text.strip()
 
     def cleanstream(self, results):
         """

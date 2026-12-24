@@ -4,7 +4,7 @@ LLM module tests
 
 import unittest
 
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import torch
 
@@ -43,6 +43,30 @@ class TestLLM(unittest.TestCase):
 
         model = LLM("neuml/tiny-gpt2")
         self.assertIsNotNone(model(["Hello, how are"] * 2, batch_size=2))
+
+    def testCleanText(self):
+        """Return generated text as is, the same as streaming."""
+        for text in ['a[href$=".pdf"] { color: red; }', "$x$=5"]:
+            with self.subTest(text=text):
+                model, _ = self.streammodel([text])
+                self.assertEqual("".join(model("question", stream=True)), text)
+                self.assertEqual(model("question"), text)
+
+    def testCleanTextTask(self):
+        """Only apply the query translation rule to sequence to sequence models."""
+        text = "select text from txtai where id $= 5"
+
+        for task, expected in [("text-generation", text), ("text2text-generation", "select text from txtai where id <= 5")]:
+            with self.subTest(task=task), patch("txtai.pipeline.llm.huggingface.HFLLM") as llm:
+                # Create Transformers model with controlled output
+                llm.return_value.pipeline.task = task
+                llm.return_value.return_value = [text]
+
+                model = LLM("test", method="transformers")
+                self.assertEqual(model("question"), expected)
+
+                # Streaming returns text as generated
+                self.assertEqual("".join(model("question", stream=True)), text)
 
     def testCustom(self):
         """
